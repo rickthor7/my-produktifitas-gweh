@@ -1,0 +1,433 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gemini Productivity Pro</title>
+    
+    <!-- Fonts & Icons -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700&family=Roboto:wght@300;400;500&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" rel="stylesheet" />
+    
+    <!-- Scripts -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+    <style>
+        :root {
+            --google-blue: #1a73e8;
+            --google-red: #ea4335;
+            --google-yellow: #fbbc04;
+            --google-green: #34a853;
+        }
+
+        body {
+            font-family: 'Plus Jakarta Sans', 'Roboto', sans-serif;
+            background-color: #f8f9fa;
+            transition: background-color 0.3s, color 0.3s;
+        }
+
+        body.dark-mode {
+            background-color: #1a1b1e;
+            color: #e8eaed;
+        }
+
+        .dark-mode .g-card {
+            background-color: #2d2e31;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.3);
+            border: 1px solid #3c4043;
+        }
+
+        .dark-mode .g-input {
+            background-color: #3c4043;
+            border-color: #5f6368;
+            color: white;
+        }
+
+        .g-card {
+            background: #ffffff;
+            border-radius: 20px;
+            box-shadow: 0 1px 3px 0 rgba(60,64,67,0.3), 0 4px 8px 3px rgba(60,64,67,0.15);
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        .g-input {
+            border: 1px solid #dadce0;
+            border-radius: 8px;
+            padding: 10px 14px;
+            transition: all 0.2s;
+        }
+
+        .g-input:focus {
+            border-color: var(--google-blue);
+            box-shadow: 0 0 0 2px rgba(26, 115, 232, 0.2);
+            outline: none;
+        }
+
+        .top-bar {
+            height: 6px;
+            background: linear-gradient(90deg, #4285F4 25%, #EA4335 25%, #EA4335 50%, #FBBC05 50%, #FBBC05 75%, #34A853 75%);
+        }
+
+        .task-item {
+            animation: slideUp 0.4s ease-out forwards;
+            border-left: 4px solid transparent;
+        }
+
+        @keyframes slideUp {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .priority-high { border-left-color: var(--google-red); }
+        .priority-medium { border-left-color: var(--google-yellow); }
+        .priority-low { border-left-color: var(--google-green); }
+
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar { width: 8px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: #dadce0; border-radius: 10px; }
+    </style>
+</head>
+<body class="antialiased min-h-screen">
+    <div class="top-bar fixed top-0 w-full z-50"></div>
+
+    <!-- Navigation -->
+    <nav class="fixed top-2 w-full px-4 z-40">
+        <div class="max-w-5xl mx-auto flex justify-between items-center py-4">
+            <div class="flex items-center gap-2">
+                <span class="material-symbols-outlined text-blue-600 text-3xl">offline_bolt</span>
+                <span class="font-bold text-xl tracking-tight hidden sm:block">My Produktifitas Gweh</span>
+            </div>
+            <div class="flex items-center gap-4">
+                <button id="themeToggle" class="p-2 rounded-full hover:bg-gray-200 dark:hover:bg-gray-700 transition-colors">
+                    <span class="material-symbols-outlined">dark_mode</span>
+                </button>
+                <button id="syncBtn" class="flex items-center gap-2 bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-600 px-4 py-2 rounded-full shadow-sm hover:shadow-md transition-all text-sm font-medium">
+                    <img src="https://upload.wikimedia.org/wikipedia/commons/3/30/Google_Sheets_logo_%282014-2020%29.svg" class="w-4 h-4">
+                    <span id="syncText">Sync to Sheets</span>
+                </button>
+            </div>
+        </div>
+    </nav>
+
+    <main class="max-w-5xl mx-auto px-4 pt-24 pb-12">
+        <!-- Dashboard Section -->
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
+            <div class="g-card p-6 col-span-1 md:col-span-2 flex flex-col sm:flex-row items-center gap-6">
+                <div class="w-32 h-32 relative">
+                    <canvas id="statsChart"></canvas>
+                </div>
+                <div class="flex-1 text-center sm:text-left">
+                    <h2 class="text-2xl font-bold mb-1">Status Produktivitas</h2>
+                    <p class="text-gray-500 dark:text-gray-400 mb-4 text-sm">Aktivitas harianmu otomatis terangkum di sini.</p>
+                    <div class="flex flex-wrap justify-center sm:justify-start gap-4">
+                        <div class="text-center">
+                            <p class="text-xs font-bold uppercase text-gray-400">Total</p>
+                            <p id="totalStat" class="text-xl font-bold">0</p>
+                        </div>
+                        <div class="text-center">
+                            <p class="text-xs font-bold uppercase text-green-500">Selesai</p>
+                            <p id="doneStat" class="text-xl font-bold">0</p>
+                        </div>
+                        <div class="text-center">
+                            <p class="text-xs font-bold uppercase text-blue-500">Progress</p>
+                            <p id="percentStat" class="text-xl font-bold">0%</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="g-card p-6 flex flex-col justify-between">
+                <div>
+                    <h3 class="font-bold text-lg mb-2">Google AI Insight</h3>
+                    <p class="text-sm text-gray-500 dark:text-gray-400 italic" id="aiTip">
+                        "Gunakan Gemini untuk memecah tugas besar menjadi langkah-langkah kecil agar lebih mudah dikerjakan."
+                    </p>
+                </div>
+                <div class="mt-4 pt-4 border-t border-gray-100 dark:border-gray-700">
+                    <span class="text-xs font-medium text-blue-600 flex items-center gap-1">
+                        <span class="material-symbols-outlined text-xs">auto_awesome</span> Powered by Gemini 2.5
+                    </span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Main Workspace -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-8">
+            <!-- Left: Task Form -->
+            <div class="lg:col-span-4 space-y-6">
+                <div class="g-card p-6 sticky top-24">
+                    <h3 class="font-bold text-lg mb-4 flex items-center gap-2">
+                        <span class="material-symbols-outlined text-blue-500">add_task</span>
+                        Tugas Baru
+                    </h3>
+                    <form id="taskForm" class="space-y-4">
+                        <div>
+                            <label class="text-xs font-bold text-gray-400 uppercase mb-1 block">Judul Tugas</label>
+                            <input type="text" id="taskName" class="g-input w-full" placeholder="Contoh: Belajar Laravel" required>
+                        </div>
+                        <div class="grid grid-cols-2 gap-4">
+                            <div>
+                                <label class="text-xs font-bold text-gray-400 uppercase mb-1 block">Deadline</label>
+                                <input type="date" id="taskDate" class="g-input w-full text-xs" required>
+                            </div>
+                            <div>
+                                <label class="text-xs font-bold text-gray-400 uppercase mb-1 block">Kategori</label>
+                                <select id="taskCategory" class="g-input w-full text-xs appearance-none cursor-pointer">
+                                    <option value="Personal">Personal</option>
+                                    <option value="Work">Work</option>
+                                    <option value="Study">Study</option>
+                                    <option value="Urgent">Urgent</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div>
+                            <label class="text-xs font-bold text-gray-400 uppercase mb-1 block">Prioritas</label>
+                            <div class="flex gap-2">
+                                <button type="button" data-val="Tinggi" class="priority-btn flex-1 py-2 text-xs font-bold rounded-lg border border-red-200 text-red-600 hover:bg-red-50 transition-all">Tinggi</button>
+                                <button type="button" data-val="Sedang" class="priority-btn flex-1 py-2 text-xs font-bold rounded-lg border border-yellow-200 text-yellow-600 hover:bg-yellow-50 transition-all bg-yellow-50">Sedang</button>
+                                <button type="button" data-val="Rendah" class="priority-btn flex-1 py-2 text-xs font-bold rounded-lg border border-green-200 text-green-600 hover:bg-green-50 transition-all">Rendah</button>
+                            </div>
+                        </div>
+                        <button type="submit" class="w-full bg-blue-600 text-white font-bold py-3 rounded-xl hover:bg-blue-700 shadow-lg shadow-blue-200 dark:shadow-none transition-all flex items-center justify-center gap-2">
+                            <span class="material-symbols-outlined">send</span> Simpan Tugas
+                        </button>
+                    </form>
+                </div>
+            </div>
+
+            <!-- Right: Task List -->
+            <div class="lg:col-span-8 space-y-4">
+                <div class="flex items-center justify-between px-2">
+                    <div class="relative flex-1 max-w-xs">
+                        <span class="material-symbols-outlined absolute left-3 top-2.5 text-gray-400 text-xl">search</span>
+                        <input type="text" id="searchInput" class="g-input w-full pl-10 text-sm" placeholder="Cari tugas...">
+                    </div>
+                    <div class="flex gap-2">
+                        <select id="filterCategory" class="text-xs bg-transparent font-bold text-gray-500 focus:outline-none cursor-pointer">
+                            <option value="All">Semua Kategori</option>
+                            <option value="Personal">Personal</option>
+                            <option value="Work">Work</option>
+                            <option value="Study">Study</option>
+                            <option value="Urgent">Urgent</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div id="taskList" class="space-y-3">
+                    <!-- Tasks will appear here -->
+                </div>
+
+                <div id="emptyState" class="hidden flex-col items-center justify-center py-20 text-center text-gray-400">
+                    <span class="material-symbols-outlined text-6xl mb-4">inventory_2</span>
+                    <p class="font-medium">Belum ada tugas. Yuk, mulai hari yang produktif!</p>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- Toast -->
+    <div id="toast" class="fixed bottom-8 left-1/2 -translate-x-1/2 bg-gray-900 text-white px-6 py-3 rounded-full shadow-2xl flex items-center gap-3 transition-all duration-300 translate-y-20 opacity-0 z-50">
+        <span class="material-symbols-outlined text-green-400">check_circle</span>
+        <span id="toastMsg" class="text-sm font-medium">Berhasil disimpan!</span>
+    </div>
+
+    <script>
+        // --- DATA MANAGEMENT ---
+        let tasks = JSON.parse(localStorage.getItem('gsa_tasks')) || [];
+        let currentPriority = 'Sedang';
+        let statsChart = null;
+
+        // --- DOM ELEMENTS ---
+        const taskForm = document.getElementById('taskForm');
+        const taskList = document.getElementById('taskList');
+        const emptyState = document.getElementById('emptyState');
+        const searchInput = document.getElementById('searchInput');
+        const filterCategory = document.getElementById('filterCategory');
+        const themeToggle = document.getElementById('themeToggle');
+        const syncBtn = document.getElementById('syncBtn');
+
+        // --- INITIALIZATION ---
+        window.onload = () => {
+            initChart();
+            renderTasks();
+            document.getElementById('taskDate').valueAsDate = new Date();
+            
+            // Priority selector logic
+            document.querySelectorAll('.priority-btn').forEach(btn => {
+                btn.onclick = () => {
+                    document.querySelectorAll('.priority-btn').forEach(b => b.classList.remove('bg-red-50', 'bg-yellow-50', 'bg-green-50'));
+                    const val = btn.dataset.val;
+                    currentPriority = val;
+                    const color = val === 'Tinggi' ? 'red' : val === 'Sedang' ? 'yellow' : 'green';
+                    btn.classList.add(`bg-${color}-50`);
+                }
+            });
+        };
+
+        // --- THEME ---
+        themeToggle.onclick = () => {
+            document.body.classList.toggle('dark-mode');
+            const isDark = document.body.classList.contains('dark-mode');
+            themeToggle.innerHTML = `<span class="material-symbols-outlined">${isDark ? 'light_mode' : 'dark_mode'}</span>`;
+        };
+
+        // --- CHART LOGIC ---
+        function initChart() {
+            const ctx = document.getElementById('statsChart').getContext('2d');
+            statsChart = new Chart(ctx, {
+                type: 'doughnut',
+                data: {
+                    datasets: [{
+                        data: [0, 1],
+                        backgroundColor: ['#34a853', '#e8eaed'],
+                        borderWidth: 0,
+                        cutout: '80%'
+                    }]
+                },
+                options: { 
+                    responsive: true, 
+                    maintainAspectRatio: false,
+                    plugins: { tooltip: { enabled: false } }
+                }
+            });
+        }
+
+        function updateStats() {
+            const total = tasks.length;
+            const completed = tasks.filter(t => t.completed).length;
+            const percent = total === 0 ? 0 : Math.round((completed / total) * 100);
+
+            document.getElementById('totalStat').innerText = total;
+            document.getElementById('doneStat').innerText = completed;
+            document.getElementById('percentStat').innerText = `${percent}%`;
+
+            if(statsChart) {
+                statsChart.data.datasets[0].data = [completed, Math.max(0, total - completed) || (total === 0 ? 1 : 0)];
+                statsChart.update();
+            }
+        }
+
+        // --- CRUD LOGIC ---
+        taskForm.onsubmit = (e) => {
+            e.preventDefault();
+            const newTask = {
+                id: Date.now(),
+                name: document.getElementById('taskName').value,
+                date: document.getElementById('taskDate').value,
+                category: document.getElementById('taskCategory').value,
+                priority: currentPriority,
+                completed: false
+            };
+            tasks.unshift(newTask);
+            saveAndRender();
+            taskForm.reset();
+            showToast("Tugas baru ditambahkan!");
+        };
+
+        function saveAndRender() {
+            localStorage.setItem('gsa_tasks', JSON.stringify(tasks));
+            renderTasks();
+            updateStats();
+        }
+
+        function toggleTask(id) {
+            tasks = tasks.map(t => t.id === id ? {...t, completed: !t.completed} : t);
+            saveAndRender();
+        }
+
+        function deleteTask(id) {
+            tasks = tasks.filter(t => t.id !== id);
+            saveAndRender();
+        }
+
+        // --- RENDER LOGIC ---
+        function renderTasks() {
+            const searchTerm = searchInput.value.toLowerCase();
+            const catFilter = filterCategory.value;
+
+            const filtered = tasks.filter(t => {
+                const matchesSearch = t.name.toLowerCase().includes(searchTerm);
+                const matchesCat = catFilter === 'All' || t.category === catFilter;
+                return matchesSearch && matchesCat;
+            });
+
+            taskList.innerHTML = '';
+            if (filtered.length === 0) {
+                emptyState.classList.replace('hidden', 'flex');
+            } else {
+                emptyState.classList.replace('flex', 'hidden');
+                filtered.forEach(t => {
+                    const div = document.createElement('div');
+                    div.className = `g-card p-4 flex items-center justify-between task-item priority-${t.priority.toLowerCase()} ${t.completed ? 'opacity-50' : ''}`;
+                    div.innerHTML = `
+                        <div class="flex items-center gap-4 flex-1">
+                            <input type="checkbox" ${t.completed ? 'checked' : ''} onchange="toggleTask(${t.id})" 
+                                class="w-5 h-5 accent-blue-600 cursor-pointer">
+                            <div class="flex flex-col">
+                                <span class="font-semibold ${t.completed ? 'line-through' : ''}">${t.name}</span>
+                                <div class="flex items-center gap-3 text-[10px] font-bold uppercase tracking-wider mt-1 text-gray-400">
+                                    <span class="flex items-center gap-0.5"><span class="material-symbols-outlined text-[12px]">calendar_month</span> ${t.date}</span>
+                                    <span class="bg-gray-100 dark:bg-gray-700 px-1.5 py-0.5 rounded text-gray-500">${t.category}</span>
+                                </div>
+                            </div>
+                        </div>
+                        <button onclick="deleteTask(${t.id})" class="text-gray-300 hover:text-red-500 transition-colors">
+                            <span class="material-symbols-outlined">delete</span>
+                        </button>
+                    `;
+                    taskList.appendChild(div);
+                });
+            }
+        }
+
+        // Events
+        searchInput.oninput = renderTasks;
+        filterCategory.onchange = renderTasks;
+
+        // --- SYNC TO SHEETS (SIMULATION/GS BRIDGE) ---
+        syncBtn.onclick = async () => {
+            syncBtn.disabled = true;
+            document.getElementById('syncText').innerText = "Menghubungkan...";
+            
+            // Ini adalah jembatan ke Google Apps Script
+            if (typeof google !== 'undefined' && google.script && google.script.run) {
+                google.script.run
+                    .withSuccessHandler(() => {
+                        showToast("Sinkronisasi Berhasil!");
+                        resetSyncBtn();
+                    })
+                    .withFailureHandler(() => {
+                        showToast("Gagal Sync. Cek Deployment!", true);
+                        resetSyncBtn();
+                    })
+                    .saveTasksToSheet(tasks);
+            } else {
+                // Simulasi jika dijalankan lokal
+                setTimeout(() => {
+                    showToast("Simulasi: Data terkirim ke Google Sheets!");
+                    resetSyncBtn();
+                }, 2000);
+            }
+        };
+
+        function resetSyncBtn() {
+            syncBtn.disabled = false;
+            document.getElementById('syncText').innerText = "Sync to Sheets";
+        }
+
+        function showToast(msg, isError = false) {
+            const toast = document.getElementById('toast');
+            document.getElementById('toastMsg').innerText = msg;
+            toast.classList.replace('translate-y-20', 'translate-y-0');
+            toast.classList.replace('opacity-0', 'opacity-100');
+            setTimeout(() => {
+                toast.classList.replace('translate-y-0', 'translate-y-20');
+                toast.classList.replace('opacity-100', 'opacity-0');
+            }, 3000);
+        }
+    </script>
+</body>
+</html>
